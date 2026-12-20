@@ -68,7 +68,7 @@ const DEFAULT_MAX_CODEMODE_WORKERS = 2;
 
 /** `PI_CODEMODE_MAX_WORKERS` if it is a positive integer. Read per call so SDK hosts can set it at runtime. */
 function maxCodemodeWorkers(): number {
-	const value = Number(process.env.PI_CODEMODE_MAX_WORKERS);
+	const value = Number(process.env.PHI_CODEMODE_MAX_WORKERS ?? process.env.PI_CODEMODE_MAX_WORKERS);
 	return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_CODEMODE_WORKERS;
 }
 /**

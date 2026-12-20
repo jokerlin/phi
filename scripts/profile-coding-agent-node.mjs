@@ -13,8 +13,8 @@ const bundledDistCliPath = join(packageDir, "dist", "bundle", "cli.js");
 const srcCliPath = join(packageDir, "src", "cli.ts");
 const defaultNodeProfileDir = join(repoRoot, "profiles-node");
 const defaultBunProfileDir = join(repoRoot, "profiles-bun");
-const agentDirEnvName = "PI_CODING_AGENT_DIR";
-const startupBenchmarkEnvName = "PI_STARTUP_BENCHMARK";
+const agentDirEnvName = "PHI_CODING_AGENT_DIR";
+const startupBenchmarkEnvName = "PHI_STARTUP_BENCHMARK";
 
 function printHelp() {
 	console.log(`Usage:

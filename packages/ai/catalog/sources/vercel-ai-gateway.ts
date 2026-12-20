@@ -89,7 +89,7 @@ export interface AiGatewayCatalog {
 
 /** Fetch tool-capable chat models and evaluation (classifier) models. */
 export async function fetchAiGatewayCatalog(): Promise<AiGatewayCatalog> {
-	const response = await fetch(AI_GATEWAY_MODELS_URL);
+	const response = await fetch(AI_GATEWAY_MODELS_URL, { signal: AbortSignal.timeout(4000) });
 	if (!response.ok) throw new Error(`Vercel AI Gateway API returned ${response.status}`);
 	const data = (await response.json()) as { data?: unknown };
 	const items = Array.isArray(data.data) ? (data.data as AiGatewayModel[]) : [];

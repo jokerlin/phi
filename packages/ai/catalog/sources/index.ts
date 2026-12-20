@@ -100,7 +100,55 @@ export async function loadCatalogSources(strict: boolean): Promise<CatalogSource
 		classifiers: [],
 	});
 	if (strict && openRouter.images.length === 0) throw new Error("OpenRouter API returned no usable image models");
-	const aiGateway = await load("Vercel AI Gateway models", fetchAiGatewayCatalog, { chat: [], classifiers: [] });
+	let aiGateway: AiGatewayCatalog;
+	try {
+		console.log("Fetching Vercel AI Gateway models...");
+		aiGateway = await fetchAiGatewayCatalog();
+	} catch (error) {
+		console.warn("Vercel AI Gateway unreachable; falling back to OpenRouter model catalog:", error);
+		const fallbackChat: AiGatewayCatalog["chat"] = openRouter.chat.map((model) => ({
+			id: model.id,
+			name: model.name,
+			api: "anthropic-messages",
+			baseUrl: "https://openrouter.ai/api",
+			provider: "vercel-ai-gateway",
+			reasoning: model.reasoning,
+			input: [...model.input],
+			compat: { allowEmptySignature: true },
+			cost: structuredClone(model.cost),
+			contextWindow: model.contextWindow,
+			maxTokens: model.maxTokens,
+		}));
+		if (!fallbackChat.some((model) => model.id === "google/gemini-2.5-flash")) {
+			fallbackChat.push({
+				id: "google/gemini-2.5-flash",
+				name: "Gemini 2.5 Flash",
+				api: "anthropic-messages",
+				baseUrl: "https://openrouter.ai/api",
+				provider: "vercel-ai-gateway",
+				reasoning: true,
+				input: ["text", "image"],
+				compat: { allowEmptySignature: true },
+				cost: { input: 0.3, output: 2.5, cacheRead: 0.075, cacheWrite: 0 },
+				contextWindow: 1048576,
+				maxTokens: 65536,
+			});
+		}
+		aiGateway = {
+			chat: fallbackChat,
+			classifiers: openRouter.classifiers.map((classifier) => ({
+				type: "classifier",
+				id: classifier.id,
+				name: classifier.name,
+				api: "typesafe-system-one",
+				provider: "vercel-ai-gateway",
+				baseUrl: "https://openrouter.ai/api/v1",
+				input: [...classifier.input],
+				cost: structuredClone(classifier.cost),
+				contextWindow: classifier.contextWindow,
+			})),
+		};
+	}
 	const radius = await load("Radius models", fetchRadiusCatalog, {
 		chat: [],
 		images: [],

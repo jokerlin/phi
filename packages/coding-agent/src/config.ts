@@ -335,13 +335,34 @@ export function getSelfUpdateCommand(
 }
 
 /**
- * The self-update command configured by the user: `PI_SELF_UPDATE_COMMAND` (whitespace-separated
- * argv, no quoting), else the global `selfUpdateCommand` setting. Overrides install-method detection.
+ * The self-update command configured by the user: `PHI_SELF_UPDATE_COMMAND` (or `PI_SELF_UPDATE_COMMAND`,
+ * whitespace-separated argv, no quoting), else the global `selfUpdateCommand` setting.
+ * Standalone Bun binaries fall back to the jokerlin/phi GitHub Release installer.
  */
 export function getConfiguredSelfUpdateArgv(setting: string[] | undefined): string[] | undefined {
-	const fromEnv = process.env.PI_SELF_UPDATE_COMMAND?.trim().split(/\s+/).filter(Boolean);
+	const fromEnv = (process.env.PHI_SELF_UPDATE_COMMAND ?? process.env.PI_SELF_UPDATE_COMMAND)
+		?.trim()
+		.split(/\s+/)
+		.filter(Boolean);
 	if (fromEnv?.length) return fromEnv;
-	return setting?.length ? setting : undefined;
+	if (setting?.length) return setting;
+	if (isBunBinary) {
+		return process.platform === "win32"
+			? [
+					"powershell",
+					"-NoProfile",
+					"-ExecutionPolicy",
+					"Bypass",
+					"-Command",
+					"$env:PHI_VERSION='{version}'; irm https://raw.githubusercontent.com/jokerlin/phi/main/install.ps1 | iex",
+				]
+			: [
+					"sh",
+					"-c",
+					"curl -fsSL https://raw.githubusercontent.com/jokerlin/phi/main/install.sh | PHI_VERSION={version} sh",
+				];
+	}
+	return undefined;
 }
 
 /** Fill the `{packageName}`, `{version}`, and `{installSpec}` placeholders of a configured self-update command. */
@@ -368,7 +389,7 @@ export function getSelfUpdateUnavailableInstruction(
 	const method = detectInstallMethod();
 	const target = normalizeSelfUpdatePackageTarget(updatePackageTarget);
 	if (method === "bun-binary") {
-		return `Download from: https://github.com/earendil-works/pi/releases/latest`;
+		return `Download from: https://github.com/jokerlin/phi/releases/latest`;
 	}
 	const command = getSelfUpdateCommandForMethod(method, packageName, target, npmCommand);
 	// Path-based detection also matches installs that only live under a package manager's directory,
@@ -417,7 +438,7 @@ export function findNodePackageDir(startDir: string): string {
 
 export function getPackageDir(): string {
 	// Allow override via environment variable (useful for Nix/Guix where store paths tokenize poorly)
-	const envDir = process.env.PI_PACKAGE_DIR;
+	const envDir = process.env.PHI_PACKAGE_DIR ?? process.env.PI_PACKAGE_DIR;
 	if (envDir) {
 		return normalizePath(envDir);
 	}
@@ -583,6 +604,7 @@ interface PackageJson {
 	version?: string;
 	piConfig?: {
 		name?: string;
+		title?: string;
 		configDir?: string;
 	};
 }
@@ -600,13 +622,14 @@ try {
 }
 
 const piConfigName: string | undefined = pkg.piConfig?.name;
+const piConfigTitle: string | undefined = pkg.piConfig?.title;
 export const PACKAGE_NAME: string = pkg.name || "@earendil-works/pi-coding-agent";
-export const APP_NAME: string = piConfigName || "pi";
-export const APP_TITLE: string = piConfigName ? APP_NAME : "π";
-export const CONFIG_DIR_NAME: string = pkg.piConfig?.configDir || ".pi";
+export const APP_NAME: string = piConfigName || "phi";
+export const APP_TITLE: string = piConfigTitle || (piConfigName ? APP_NAME : "φ");
+export const CONFIG_DIR_NAME: string = pkg.piConfig?.configDir || ".phi";
 export const VERSION: string = pkg.version || "0.0.0";
 
-// e.g., PI_CODING_AGENT_DIR or TAU_CODING_AGENT_DIR
+// e.g., PHI_CODING_AGENT_DIR
 export const ENV_AGENT_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_DIR`;
 export const ENV_SESSION_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_SESSION_DIR`;
 
@@ -618,7 +641,7 @@ const DEFAULT_SHARE_VIEWER_URL = "https://pi.dev/session/";
 
 /** Get the share viewer URL for a gist ID. */
 export function getShareViewerUrl(gistId: string): string {
-	const baseUrl = process.env.PI_SHARE_VIEWER_URL || DEFAULT_SHARE_VIEWER_URL;
+	const baseUrl = process.env.PHI_SHARE_VIEWER_URL || process.env.PI_SHARE_VIEWER_URL || DEFAULT_SHARE_VIEWER_URL;
 	return `${baseUrl}#${gistId}`;
 }
 
