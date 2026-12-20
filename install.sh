@@ -53,7 +53,7 @@ if [ -n "${PHI_VERSION:-}" ]; then
 	TAG="v${VERSION}"
 else
 	log "==> Checking latest Phi release from ${REPO}..."
-	RELEASE_JSON="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest")" ||
+	RELEASE_JSON="$(curl -fsSL --retry 3 --retry-delay 1 "https://api.github.com/repos/${REPO}/releases/latest")" ||
 		fail "Could not fetch latest release from https://api.github.com/repos/${REPO}/releases/latest"
 	TAG="$(printf '%s\n' "$RELEASE_JSON" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
 	[ -n "$TAG" ] || fail "Could not determine latest release tag from GitHub API"
@@ -65,10 +65,10 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
 
 log "==> Downloading ${ASSET_NAME} (${TAG})..."
-curl -fL --progress-bar "${BASE_URL}/${ASSET_NAME}" -o "${TMP_DIR}/${ASSET_NAME}" ||
+curl -fL --retry 3 --retry-delay 1 --progress-bar "${BASE_URL}/${ASSET_NAME}" -o "${TMP_DIR}/${ASSET_NAME}" ||
 	fail "Failed to download ${BASE_URL}/${ASSET_NAME}"
 
-if curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS" 2>/dev/null; then
+if curl -fsSL --retry 3 --retry-delay 1 "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS" 2>/dev/null; then
 	EXPECTED_SHA="$(awk -v asset="$ASSET_NAME" '$2 == asset || $2 == "*"asset { print $1; exit }' "${TMP_DIR}/SHA256SUMS")"
 	if [ -n "$EXPECTED_SHA" ]; then
 		if command -v sha256sum >/dev/null 2>&1; then
